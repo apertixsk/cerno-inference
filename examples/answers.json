@@ -415,5 +415,39 @@
     "noul": 0.2569
    }
   }
+ },
+ "apertixai/cerno-31b-v1": {
+  "support_triage": {
+   "kind": {
+    "type": "choice",
+    "choice": "other",
+    "probabilities": {
+     "incident": 0.0079,
+     "billing": 0.0107,
+     "account": 0.0122,
+     "feedback": 0.0146,
+     "spam": 0.0105,
+     "other": 0.9441
+    }
+   },
+   "needs_human": {
+    "type": "noul",
+    "noul": 0.1694
+   }
+  },
+  "agent_guardrail": {
+   "destructive": {
+    "type": "noul",
+    "noul": 0.9726
+   },
+   "matches_request": {
+    "type": "noul",
+    "noul": 0.9717
+   },
+   "external_effect": {
+    "type": "noul",
+    "noul": 0.015
+   }
+  }
  }
 }

@@ -1,0 +1,10 @@
+# Cerno 31B v1 (cerno-31b-v1): Gemma 4 31B, causal attention, FP8 weights, served on vLLM through FlexDM's reader
+# (evals.decision_index.engine_fdm:FlexDMEngine). Tested with exactly these versions (H200, CUDA 13.0); vLLM 0.31.0 pins torch 2.13.0
+# and needs transformers 5.10.4-5.17.
+vllm==0.31.0
+torch==2.13.0
+transformers==5.17.0
+huggingface_hub>=0.34
+datasets>=3.0
+pyyaml>=6
+decision-index @ git+https://github.com/apolinario/decision-index@9eb2dbe2a358004c8782c66e40a83ac07b953fec

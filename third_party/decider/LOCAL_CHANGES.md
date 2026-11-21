@@ -17,3 +17,6 @@
    (`create_causal_mask(block_sequence_ids=...)`), linear-attention layers the 2-D padding mask; `decider/infer.py` reads the
    attention (and `read_twice_tokens`) from `decider_config.json` and keeps the CUDA-graph engine for causal checkpoints only.
    Causal checkpoints (v1.0, v1.1) are unaffected: their block ids are built and ignored.
+
+4. Wording only: three comments and docstrings (`decider/systemone.py` line 1, `decider/infer.py` lines 123 and 126) call the
+   requests "Jev-style", the term used in the rest of this repository, instead of the upstream compound word. No code changed.

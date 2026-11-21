@@ -120,10 +120,10 @@ class Decider:
     def decide(self, context, questions, **kw):
         return self.decide_batch([(context, questions)], **kw)[0]
 
-    # ---- Jev-shaped interface (decider.systemone): state + {id: Choice | Score | Noul with criteria}
+    # ---- Jev-style interface (decider.systemone): state + {id: Choice | Score | Noul with criteria}
     # ---- schema cache (v7+): the questions are run once, requests only run the state (decider.schema_engine)
     def schema(self, questions, independent=True, isolated=None, compile=False):
-        """Compile a fixed set of Jev-shaped questions: schema(state) -> answers; schema.batch([state, ...]) -> [answers]."""
+        """Compile a fixed set of Jev-style questions: schema(state) -> answers; schema.batch([state, ...]) -> [answers]."""
         import json
         from decider.schema_engine import SchemaEngine
         from decider.systemone import render_question

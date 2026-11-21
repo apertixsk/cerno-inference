@@ -1,6 +1,6 @@
 """Compare a Decision Index run (e.g. a quantised GGUF or FP8 path on a sample) with a reference run of the same checkpoint:
 answer agreement, probability differences, and the run's own single-request latency distribution.
-  python evals/decision_index/compare_runs.py runs/latency/<name>/results.jsonl runs/dindex03_T/<ref>/results.jsonl [--label x]"""
+  python compare_runs.py runs/<name>/results.jsonl <reference run>/results.jsonl [--label x]"""
 import argparse, json, statistics as st
 
 

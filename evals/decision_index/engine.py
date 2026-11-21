@@ -25,6 +25,7 @@ class CernoEngine(Engine):
     def __init__(self, model=None, temperature=None, max_state_tokens=32768, read_twice_tokens=None, revision=None, **options):
         super().__init__(**options)
         if not model: raise ValueError("CernoEngine needs --option model=<checkpoint dir or Hub id>")
+        refuse_other_reader(model, "the decider-layout transformers engine", revision)
         import torch
         from evals.engines import load_engine
         hub_id = None
@@ -153,12 +154,40 @@ def attention_of(model, revision=None):
         return "causal"
 
 
+def reader_of(model, revision=None):
+    """The reader a checkpoint declares in its decider_config.json (local dir or Hub id): "flexdm" for 31B v1 (FlexDM's layout
+    and read policy, evals/decision_index/engine_fdm.py), else None (the decider layout of the other models)."""
+    import json as _j, os as _o
+    try:
+        if _o.path.isdir(model):
+            p = _o.path.join(model, "decider_config.json")
+        else:
+            from huggingface_hub import hf_hub_download
+            p = hf_hub_download(model, "decider_config.json", revision=revision)
+        return _j.load(open(p)).get("reader")
+    except Exception:
+        return None
+
+
 def engine_for(model):
-    """The engine a checkpoint needs: CernoEngine (transformers) for block attention, the vLLM engine otherwise."""
+    """The engine a checkpoint needs: CernoEngine (transformers) for block attention, the FlexDM reader for checkpoints that
+    declare it (31B v1), the vLLM engine otherwise."""
     if attention_of(model) != "causal":
         return CernoEngine
+    if reader_of(model) == "flexdm":
+        from evals.decision_index.engine_fdm import FlexDMEngine
+        return FlexDMEngine
     from evals.decision_index.engine_vllm import VllmEngine
     return VllmEngine
+
+
+def refuse_other_reader(model, engine_name, revision=None):
+    """31B v1 is read with FlexDM's layout (decider_config.json `reader: flexdm`); this engine's decider layout would ask it other
+    prompts: stop rather than answer them."""
+    reader = reader_of(model, revision)
+    if reader not in (None, "decider"):
+        raise ValueError(f"{model} declares the {reader!r} reader, which {engine_name} does not implement; run it with "
+                         "--engine evals.decision_index.engine_fdm:FlexDMEngine")
 
 
 def refuse_block_attention(model, engine_name):
