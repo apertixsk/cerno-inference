@@ -54,7 +54,9 @@ The Cerno models are modified (fine-tuned) versions of their base models, which 
 - Cerno 31B v1: Gemma 4 31B, `google/gemma-4-31B-it` (https://huggingface.co/google/gemma-4-31B-it; licence
   https://ai.google.dev/gemma/docs/gemma_4_license, the Apache License 2.0), by Google DeepMind;
 - Cerno 27B v1.0 and v1.1: `Qwen/Qwen3.8-27B`; Cerno 9B and 4B: Qwen3.5-9B / Qwen3.5-4B (v1.2: the post-trained models, v1.0 and
-  v1.1: the base models).
+  v1.1: the base models);
+- Cerno-VL 4B v1.0 and 2B v1.0: `Qwen/Qwen3.5-4B` / `Qwen/Qwen3.5-2B`, the post-trained image-text models (language model and
+  vision encoder).
 
 The weights are distributed on the Hugging Face Hub (`apertixai/cerno-*`), not in this repository. Cerno is not affiliated with
 or endorsed by Google, Qwen, TypeSafe AI or the Decision Index maintainers.

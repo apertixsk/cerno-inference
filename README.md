@@ -1,12 +1,14 @@
 <div align="center">
   <img src="assets/cerno-light.jpg" alt="Cerno decision models" width="760"/>
   <h1>Cerno inference</h1>
-  <p><b>Jev-style System One decision models in four sizes &middot; one forward pass &middot; calibrated probabilities &middot; FP8 and bf16</b></p>
+  <p><b>Jev-style System One decision models in four sizes, and two that read images &middot; one forward pass &middot; calibrated probabilities &middot; FP8 and bf16</b></p>
   <p>
     <a href="https://huggingface.co/apertixai/cerno-31b-v1">Cerno 31B v1</a> &middot;
     <a href="https://huggingface.co/apertixai/cerno-27b-v1.1">Cerno 27B v1.1</a> &middot;
     <a href="https://huggingface.co/apertixai/cerno-9b-v1.2">Cerno 9B v1.2</a> &middot;
     <a href="https://huggingface.co/apertixai/cerno-4b-v1.2">Cerno 4B v1.2</a> &middot;
+    <a href="https://huggingface.co/apertixai/cerno-vl-4b-v1.0">Cerno-VL 4B v1.0</a> &middot;
+    <a href="https://huggingface.co/apertixai/cerno-vl-2b-v1.0">Cerno-VL 2B v1.0</a> &middot;
     <a href="https://huggingface.co/apertixai/cerno-27b">27B v1.0</a> &middot;
     <a href="https://huggingface.co/apertixai/cerno-9b">9B v1.1</a> &middot;
     <a href="https://huggingface.co/apertixai/cerno-4b">4B v1.1</a> &middot;
@@ -70,6 +72,68 @@ and a temperature per question type. It runs on vLLM in FP8 with `requirements-3
 transformers 5.17.0). Its `decider_config.json` declares `reader: flexdm` and every setting of the reader; `engine_for` and
 `run_sample.sh` pick the engine from it, and the decider-layout engines refuse the checkpoint. The other models and engines
 are unchanged.
+
+## Cerno-VL: image + text
+
+Cerno-VL 4B v1.0 and Cerno-VL 2B v1.0 (2026-12-04) read images. A request is a state, one or more multiple-choice questions and
+any number of images (the Decision Index vision rows have one to four); each question is answered in one forward pass with a
+probability for every option. Both are fine-tuned from the post-trained Qwen3.5 image-text models and run on their own
+engine, `evals/decision_index/engine_vl.py` (transformers, bf16). Our runs used the NVIDIA NGC container
+`nvcr.io/nvidia/nemo-automodel:26.10.00` (torch 2.14.0a0, transformers 5.18.0, flash-linear-attention 0.4.2, causal-conv1d 1.6.0)
+with the kit added by `requirements-vl-v1.0.txt`; the file's header has the exact steps. They are entered on the Decision Index
+**vision** board.
+
+| model | base | weights | engine | temperature (2 / 3-10 / 11+ options) | Decision Index vision public index | latency, one H200 (median / mean / p80) |
+|---|---|---|---|---|---|---|
+| **Cerno-VL 4B v1.0** | Qwen3.5-4B | [`apertixai/cerno-vl-4b-v1.0`](https://huggingface.co/apertixai/cerno-vl-4b-v1.0) | transformers, bf16 | 1.3184 / 1.1384 / 1.114 | **73.39** | 164 / 178 / 209 ms |
+| **Cerno-VL 2B v1.0** | Qwen3.5-2B | [`apertixai/cerno-vl-2b-v1.0`](https://huggingface.co/apertixai/cerno-vl-2b-v1.0) | transformers, bf16 | 1.2647 / 1.0 / 1.0185 | **66.05** | 152 / 168 / 199 ms |
+
+Public vision index = the complete public vision suite (11 benchmarks, 12,210 requests, every image at its native resolution
+capped at 1,638,400 pixels) run with the maintainers' kit at commit 25c6ec7 through this code and the weights listed. The vision
+board's Full score is 50% this public index and 50% private tests of the same skills, run by the maintainers on submitted models.
+Latency is one process, one request at a time, inside the container, on 220 public vision rows (20 per benchmark, seed 7;
+9 with two images); the board times models itself on one RTX PRO 6000. Four images at the cap take about 2 s, most of it the CPU
+downscaling large originals.
+
+```sh
+pip install -r requirements-vl-v1.0.txt                  # inside nvcr.io/nvidia/nemo-automodel:26.10.00: installs only the kit
+export PYTHONPATH=$PWD:$PWD/third_party/decider
+decision-index suite rebuild --vision --work work        # the kit's README: Winoground is gated; Mind2Web's labels want Arial Bold (--font)
+decision-index vision verify --dir work/vision
+python -m decision_index vision pipeline --dir work/vision --engine evals.decision_index.engine_vl:CernoVLEngine \
+    --option model=apertixai/cerno-vl-4b-v1.0 --out runs/cerno-vl-4b-v1.0      # same for cerno-vl-2b-v1.0
+```
+
+Its settings come from the model's `decider_config.json`: `reader: cerno-vl` (`engine_for` picks this engine from it and the
+text engines refuse the checkpoint), `attention: bidir`, `multi_img_tags`, `prompt_format`, `readout_head` and the temperatures of
+the three option-count buckets (`temp_bin`, `temp_mc`, `temp_wide`). `--option key=value` overrides `temperature` (one value for
+every bucket), `temp_bin` / `temp_mc` / `temp_wide`, `max_pixels` (default 1,638,400; `null` lifts the cap), `max_prompt_tokens`
+(default 65,536: a longer prompt is declared unsupported, nothing is cut) and `revision` (a Hub commit). The run records the cap and
+the image budget it used in `environment.json` (`model_source.max_pixels`, `image_resize`, `processor_image_budget`;
+`effective_image_budget`), and each result's raw output has the row's `image_pixels`, `image_tokens` and the option logits.
+
+```python
+from evals.decision_index.engine_vl import CernoVLEngine
+
+engine = CernoVLEngine(model="apertixai/cerno-vl-4b-v1.0")
+questions = {"answer": {"type": "choice", "instructions": "Which marked element should be clicked to submit the form?",
+                        "criteria": {"A": "box A", "B": "box B", "C": "box C", "D": "box D"}}}
+response, raw = engine({}, questions, images=["screenshot.png"])   # paths, data: URLs, base64, bytes or PIL images
+response["answers"]["answer"]                                       # {"type": "choice", "choice": ..., "probabilities": {...}}
+```
+
+Protocol: one forward pass per question (the questions of a request are never packed together), in the Qwen3.5 chat turn with
+thinking closed: a "Question:" header, the images in request order (each after an "[Image k]" line when there are two or more),
+"Context:" and the state ("Examine the attached image(s) to make a decision." when it is empty), the question again with its options
+labelled (A) to (J) (11 to 255 options: the single-token labels of the vendored decider), then "Answer: (". In the full-attention
+layers every token attends to the whole prompt both ways (transformers' block mask, one block); the Gated DeltaNet linear-attention
+layers stay causal; positions are Qwen3.5's 3-D M-RoPE. The last-layer hidden state at the final "(" goes through the untied
+255-way decision head (`readout.safetensors`, not the LM head), restricted to the question's options, and a softmax at the
+temperature of the option-count bucket gives the probabilities. An image over the cap is downscaled exactly as the kit's `decide`
+and `vllm-vl` engines do (aspect kept, LANCZOS, re-encoded as PNG or JPEG quality 95); smaller images are passed as their original
+bytes; the model's own processor then fits each image to its 32-pixel grid. Rows whose options are inside the image (MMMU-Pro
+vision: the criteria map each letter to itself) are rendered as given, "(A) A", "(B) B", ...; a row's `readout` prefix is not
+used (the models read "Answer: ("). Choice questions only; no generation, no ensembling, no abstention.
 
 ## Quick start
 
@@ -227,12 +291,14 @@ evals/decision_index/engine_vllm.py    the served engine (vLLM, FP8 weights): wh
 evals/decision_index/engine_fdm.py     31B v1: FlexDM's reader on vLLM (FP8 weights), adapted from FlexDM (MIT)
 evals/decision_index/engine.py         transformers engine, bf16: the v1.2 models (block attention, read twice); reference path for v1.0 / v1.1
 evals/decision_index/engine_llama.py   GGUF through llama-server (device parity only; several times slower on this architecture)
+evals/decision_index/engine_vl.py      Cerno-VL (image + text): transformers, bf16, bidirectional full-attention layers, 255-way decision head
 evals/engines.py                       loads the inference wrapper
 third_party/decider/                   the inference subset of the open decider package (Apache-2.0): prompt layout, label table, readout
 sample/                                reference-{27b,9b,4b}.jsonl, reference-{9b,4b}-v1.2.jsonl, reference-27b-v1.1.jsonl and reference-31b-v1.jsonl, our answers on the 60 sampled requests
 requirements-v1.2.txt                  the v1.2 models' environment (transformers, no vLLM)
 requirements-27b-v1.1.txt              the 27B v1.1 environment (vLLM 0.31.0, transformers 5.17.0)
 requirements-31b-v1.txt                the 31B v1 environment (vLLM 0.31.0, torch 2.13.0, transformers 5.17.0)
+requirements-vl-v1.0.txt               the Cerno-VL environment (the NGC NeMo AutoModel 26.10 container plus the kit with its vision extras)
 NOTICE.md                              third-party code in this repository, its licences, and the base models
 run_sample.sh, compare_runs.py         the two-minute check
 examples/                              two example requests, the published answers of the models, a script that re-runs them
@@ -243,6 +309,7 @@ examples/                              two example requests, the published answe
 - Code: Apache-2.0 (`LICENSE`). `evals/decision_index/engine_fdm.py` adapts FlexDM's reader (MIT; its copyright and permission
   notice are in the file and in `NOTICE.md`). `third_party/decider/` is the inference subset of decider (Apache-2.0).
 - Base models (Apache-2.0): Qwen3.8-27B and Qwen3.5 for the 27B, 9B and 4B models; Gemma 4 31B (`google/gemma-4-31B-it`) for
-  the 31B. The Cerno weights are modified versions of their base models; see `NOTICE.md`.
+  the 31B; the post-trained Qwen3.5-4B and Qwen3.5-2B image-text models for Cerno-VL 4B and 2B. The Cerno weights are modified
+  versions of their base models; see `NOTICE.md`.
 - Read twice follows RE2 (Xu et al. 2023, arXiv 2309.06275), in the layouts of KnowLine Gen5.5 and FlexDM.
 - Not affiliated with TypeSafe AI, Google, or the Decision Index maintainers.

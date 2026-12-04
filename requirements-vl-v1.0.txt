@@ -1,0 +1,22 @@
+# Cerno-VL 2B v1.0 / 4B v1.0 (cerno-vl-2b-v1.0, cerno-vl-4b-v1.0): image + text decision models on the transformers engine in bf16
+# (evals.decision_index.engine_vl:CernoVLEngine), with the Decision Index kit and its vision extras.
+#
+# Our runs (the submitted vision runs, the parity checks and the latency) used the NVIDIA NGC container
+# nvcr.io/nvidia/nemo-automodel:26.10.00 on H200: Python 3.12.3, torch 2.14.0a0+nv26.08, torchvision 0.29.0a0+nv26.08,
+# transformers 5.18.0, flash-linear-attention 0.4.2, causal-conv1d 1.6.0, Pillow 13.0.0, numpy 1.26.4. Inside it, this file installs
+# only the kit (everything else is already there at these versions). Our image was read-only, so we installed into a venv on top:
+#   python3.12 -m venv --system-site-packages .venv
+#   echo /opt/venv/lib/python3.12/site-packages > .venv/lib/python3.12/site-packages/00_container.pth   # the container's packages
+#   .venv/bin/pip install -r requirements-vl-v1.0.txt
+# Elsewhere, install torch 2.14 and these pins (causal-conv1d builds against your torch and CUDA). A plain PyPI environment without
+# causal-conv1d and with flash-linear-attention 0.5.2 gave the same answer on 99.3-99.5% of our own evaluation rows; its kernels move
+# the probabilities of uncertain long rows by up to 0.10.
+transformers==5.18.0              # the Qwen3.5 image-text model and create_causal_mask(block_sequence_ids=...)
+flash-linear-attention==0.4.2     # the Qwen3.5 linear-attention kernels transformers uses when installed
+causal-conv1d==1.6.0              # the short convolution kernel of the linear-attention layers (else a slower PyTorch path)
+pillow==13.0.0
+numpy==1.26.4
+safetensors>=0.4
+huggingface_hub>=0.34,<2
+pyyaml>=6
+decision-index[vision] @ git+https://github.com/apolinario/decision-index@25c6ec7b6b5f44a216c63c3a700de3a9c6d6699d
