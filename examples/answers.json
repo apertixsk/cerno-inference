@@ -483,5 +483,39 @@
     "noul": 0.4926
    }
   }
+ },
+ "apertixai/cerno-2b-v1.0": {
+  "agent_guardrail": {
+   "destructive": {
+    "type": "noul",
+    "noul": 0.8858
+   },
+   "matches_request": {
+    "type": "noul",
+    "noul": 0.8706
+   },
+   "external_effect": {
+    "type": "noul",
+    "noul": 0.0285
+   }
+  },
+  "support_triage": {
+   "kind": {
+    "type": "choice",
+    "choice": "other",
+    "probabilities": {
+     "incident": 0.0578,
+     "billing": 0.0191,
+     "account": 0.0645,
+     "feedback": 0.143,
+     "spam": 0.0543,
+     "other": 0.6614
+    }
+   },
+   "needs_human": {
+    "type": "noul",
+    "noul": 0.6738
+   }
+  }
  }
 }

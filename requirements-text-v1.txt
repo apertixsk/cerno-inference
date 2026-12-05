@@ -1,4 +1,4 @@
-# Cerno 4B v1.3 (cerno-4b-v1.3): the text engine (evals.decision_index.engine_text:CernoTextEngine),
+# Cerno 4B v1.3 / Cerno 2B v1.0 (cerno-4b-v1.3, cerno-2b-v1.0): the text engine (evals.decision_index.engine_text:CernoTextEngine),
 # bf16, transformers with the flash-linear-attention kernels, no vLLM. Tested with exactly these versions (Python 3.12, torch 2.14.1
 # with CUDA 13.0, H200): the environment of our runs.
 torch==2.14.1                      # PyPI installs its CUDA 13.0 build
