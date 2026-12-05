@@ -1,7 +1,7 @@
 """Answer the example requests with a Cerno model and print the answers next to the published ones.
   python examples/run_examples.py apertixai/cerno-9b        (PYTHONPATH=<repo>:<repo>/third_party/decider, one GPU)
-The engine follows the checkpoint: transformers for the block-attention v1.2 models, FlexDM's reader on vLLM for 31B v1 (choice and
-yes/no questions only: its score questions are skipped), vLLM for the others."""
+The engine follows the checkpoint: transformers for the block-attention v1.2 models, the text engine for 4B v1.3 and FlexDM's
+reader on vLLM for 31B v1 (these two answer choice and yes/no questions only: their score questions are skipped), vLLM for the others."""
 import json, os, sys
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [os.path.dirname(HERE), os.path.join(os.path.dirname(HERE), "third_party", "decider")]
 from evals.decision_index.engine import engine_for

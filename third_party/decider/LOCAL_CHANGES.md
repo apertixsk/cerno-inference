@@ -20,3 +20,10 @@
 
 4. Wording only: three comments and docstrings (`decider/systemone.py` line 1, `decider/infer.py` lines 123 and 126) call the
    requests "Jev-style", the term used in the rest of this repository, instead of the upstream compound word. No code changed.
+
+5. Bidirectional attention and a layer loop (4B v1.3): `decider/model.py` accepts `attention: bidir` (every prompt token
+   attends to every other in the full-attention layers: the block ids collapse to one block per row, padding stays -1) and runs the
+   backbone with `use_cache=False` for such checkpoints; `decider/infer.py` takes `layer_loop` (e.g. "12-17,18-23:2") and attaches
+   `decider/layer_loop.py`, a new inference-only file: forward hooks that run two bands of decoder layers again with a damped step
+   on the normal pass's masks and positions (the looped-layer idea of Fastino's GLiDE models, re-implemented). The CUDA-graph
+   engine is not used when a loop is set. Causal and block checkpoints are unaffected.

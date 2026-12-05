@@ -55,7 +55,8 @@ class CompiledSchema:
 class Decider:
     """use_graphs=True (default on CUDA) routes scoring through decider.engine.Engine: shape-bucketed
     CUDA graphs, ~7x lower single-request latency than eager. Set False for CPU or debugging."""
-    def __init__(self, path, device="cuda", dtype=torch.bfloat16, temperature=None, abstain_below=0.0, use_graphs=None):
+    def __init__(self, path, device="cuda", dtype=torch.bfloat16, temperature=None, abstain_below=0.0, use_graphs=None, layer_loop=None):
+        # layer_loop: an inference-only layer loop, e.g. "12-17,18-23:2" (decider/layer_loop.py). None = off: no hook is attached.
         import json, os
         cfg = {}
         try:                                          # model folder may carry decider_config.json (temperature, flags)
@@ -70,12 +71,19 @@ class Decider:
         self.attention = str(cfg.get("attention", "causal"))           # v1.2: block-bidirectional checkpoints say so in decider_config.json
         self.read_twice_tokens = int(cfg.get("read_twice_tokens", 0))  # v1.2: read requests of at most this many tokens twice (0 = off)
         if use_graphs is None:
-            use_graphs = str(device).startswith("cuda") and self.attention == "causal"   # the CUDA-graph engine has no block masks
+            use_graphs = str(device).startswith("cuda") and self.attention == "causal" and not layer_loop   # the CUDA-graph engine has no block masks
+        elif use_graphs and layer_loop:                                                                   # and caches K/V and recurrent states
+            raise ValueError("layer_loop needs the eager path: the CUDA-graph engine caches K/V and recurrent states")
         if use_graphs:
             from decider.engine import Engine
             self.eng = Engine(path, device=device, dtype=dtype); self.m = self.eng.m
         else:
             self.eng = None; self.m = DecisionModel(path, dtype=dtype, grad_ckpt=False, attention=self.attention).to(device).eval()
+        self.layer_loop = None
+        if layer_loop:   # hooks on the band layers of self.m; self.layer_loop.detach() removes them
+            from decider.layer_loop import attach
+            self.m.cache_free = True
+            self.layer_loop = attach(self.m, layer_loop)
         self.dev = device; self.T = temperature; self.abstain_below = abstain_below
         self.name = "decider-" + str(cfg.get("version", "dev"))
         self.schema_first = bool(cfg.get("schema_first", False)) and self.eng is not None      # default layout. Questions-first (the cacheable one) costs accuracy

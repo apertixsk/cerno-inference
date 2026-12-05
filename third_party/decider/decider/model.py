@@ -3,7 +3,8 @@ import torch, torch.nn as nn, torch.nn.functional as F
 from transformers import AutoModelForCausalLM, AutoTokenizer
 from decider.prompt import letter_ids, MAX_OPTIONS
 
-ATTENTION = ("causal", "block")   # "block" (v1.2) = block-bidirectional full-attention layers (the context block, one block per question)
+ATTENTION = ("causal", "block", "bidir")   # "block" (v1.2) = block-bidirectional full-attention layers (the context block, one block per question);
+                                          # "bidir" (2B v1.0, 4B v1.3) = one block per prompt: every prompt token sees every other in the full-attention layers
 
 
 class DecisionModel(nn.Module):
@@ -14,7 +15,8 @@ class DecisionModel(nn.Module):
         self.fsdp = fsdp
         assert attention in ATTENTION, attention
         self.attention, self.dtype = attention, dtype
-        if attention == "block":   # the per-layer-type mask dict below covers exactly these two layer types
+        self.cache_free = attention == "bidir"   # forward with use_cache=False (set too when a layer loop is attached, decider/layer_loop.py)
+        if attention in ("block", "bidir"):   # the per-layer-type mask dict below covers exactly these two layer types
             cfg = self.lm.model.config
             types = set(getattr(cfg, "layer_types", None) or [])
             assert types and types <= {"full_attention", "linear_attention"}, f"block attention supports full/linear-attention hybrids, got {types}"
@@ -40,9 +42,12 @@ class DecisionModel(nn.Module):
     def slot_logits(self, input_ids, attention_mask, slot_idx, slot_batch, nopts, block_ids=None):
         """input_ids [B,T]; slot_idx/slot_batch [N] flat slot positions; nopts [N]; block_ids [B,T] or None.
         Returns [N, MAX_OPTIONS] logits with invalid options masked to -inf."""
-        if self.attention == "block" and block_ids is not None:
+        if self.attention == "bidir" and block_ids is not None:   # one bidirectional block per row; -1 (padding) stays -1
+            block_ids = torch.where(block_ids >= 0, torch.zeros_like(block_ids), block_ids)
+        if self.attention in ("block", "bidir") and block_ids is not None:
             attention_mask = self.block_masks(input_ids, attention_mask, block_ids)
-        h = self.lm.model(input_ids=input_ids, attention_mask=attention_mask).last_hidden_state
+        kw = {"use_cache": False} if getattr(self, "cache_free", False) else {}   # no K/V or recurrent-state cache is built (v1.2 and older: unchanged)
+        h = self.lm.model(input_ids=input_ids, attention_mask=attention_mask, **kw).last_hidden_state
         hs = h[slot_batch, slot_idx]                                   # [N,H]
         if self.fsdp:   # sharded model: the head's parameters are only materialised inside its forward
             logits = self.lm.lm_head(hs).float()[:, self.letters]      # [N,K]

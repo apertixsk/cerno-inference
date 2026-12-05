@@ -6,6 +6,7 @@
     <a href="https://huggingface.co/apertixai/cerno-31b-v1">Cerno 31B v1</a> &middot;
     <a href="https://huggingface.co/apertixai/cerno-27b-v1.1">Cerno 27B v1.1</a> &middot;
     <a href="https://huggingface.co/apertixai/cerno-9b-v1.2">Cerno 9B v1.2</a> &middot;
+    <a href="https://huggingface.co/apertixai/cerno-4b-v1.3">Cerno 4B v1.3</a> &middot;
     <a href="https://huggingface.co/apertixai/cerno-4b-v1.2">Cerno 4B v1.2</a> &middot;
     <a href="https://huggingface.co/apertixai/cerno-vl-4b-v1.0">Cerno-VL 4B v1.0</a> &middot;
     <a href="https://huggingface.co/apertixai/cerno-vl-2b-v1.0">Cerno-VL 2B v1.0</a> &middot;
@@ -15,8 +16,8 @@
     <a href="https://huggingface.co/datasets/apertixai/cerno-decision-index">Decision Index runs</a>
   </p>
   <p>
-    <img src="https://img.shields.io/badge/Decision%20Index%200.3-31B%20v1%2071.45%20%C2%B7%2027B%20v1.1%2069.73%20%C2%B7%209B%20v1.2%2066.83%20%C2%B7%204B%20v1.2%2065.05-1f6feb" alt="Decision Index 0.3 public index"/>
-    <img src="https://img.shields.io/badge/weights-FP8%20(v1.0%2C%20v1.1%2C%2031B%20v1)%20%C2%B7%20bf16%20(v1.2)-6f42c1" alt="FP8 and bf16 weights"/>
+    <img src="https://img.shields.io/badge/Decision%20Index%200.3-31B%20v1%2071.45%20%C2%B7%2027B%20v1.1%2069.73%20%C2%B7%209B%20v1.2%2066.83%20%C2%B7%204B%20v1.3%2069.38-1f6feb" alt="Decision Index 0.3 public index"/>
+    <img src="https://img.shields.io/badge/weights-FP8%20(v1.0%2C%20v1.1%2C%2031B%20v1)%20%C2%B7%20bf16%20(v1.2%2C%204B%20v1.3)-6f42c1" alt="FP8 and bf16 weights"/>
     <img src="https://img.shields.io/badge/license-Apache%202.0-lightgrey" alt="Apache 2.0"/>
   </p>
 </div>
@@ -34,6 +35,7 @@ Index runs and a two-minute check that reproduces them.
 | **Cerno 31B v1** | Gemma 4 31B | [`apertixai/cerno-31b-v1`](https://huggingface.co/apertixai/cerno-31b-v1) | vLLM, FP8, FlexDM reader | per question type | **71.45** | 116 / 503 / 670 ms |
 | **Cerno 27B v1.1** | Qwen3.8-27B | [`apertixai/cerno-27b-v1.1`](https://huggingface.co/apertixai/cerno-27b-v1.1) | vLLM, FP8 | 1.059 | **69.73** | 100 / 231 / 426 ms |
 | **Cerno 9B v1.2** | Qwen3.5-9B | [`apertixai/cerno-9b-v1.2`](https://huggingface.co/apertixai/cerno-9b-v1.2) | transformers, bf16 | 1.256 | **66.83** | 62 / 264 / 345 ms |
+| **Cerno 4B v1.3** | Qwen3.5-4B | [`apertixai/cerno-4b-v1.3`](https://huggingface.co/apertixai/cerno-4b-v1.3) | transformers, bf16, a prompt per question, layer loop | 1.0613 / 1.0035 / 1.0908 (2 / 3-10 / 11+ options) | **69.38** | 139 / 383 / 591 ms |
 | **Cerno 4B v1.2** | Qwen3.5-4B | [`apertixai/cerno-4b-v1.2`](https://huggingface.co/apertixai/cerno-4b-v1.2) | transformers, bf16 | 1.236 | **65.05** | 61 / 208 / 266 ms |
 | Cerno 27B v1.0 | Qwen3.8-27B | [`apertixai/cerno-27b`](https://huggingface.co/apertixai/cerno-27b) | vLLM, FP8 | 1.0 | 65.19 | 52 / 206 / 332 ms |
 | Cerno 9B v1.1 | Qwen3.5-9B-Base | [`apertixai/cerno-9b`](https://huggingface.co/apertixai/cerno-9b) | vLLM, FP8 | 1.539 | 58.59 | 30 / 91 / 141 ms |
@@ -71,6 +73,15 @@ row per question, read twice for requests of up to 3,000 tokens, a question unde
 and a temperature per question type. It runs on vLLM in FP8 with `requirements-31b-v1.txt` (vLLM 0.31.0, torch 2.13.0,
 transformers 5.17.0). Its `decider_config.json` declares `reader: flexdm` and every setting of the reader; `engine_for` and
 `run_sample.sh` pick the engine from it, and the decider-layout engines refuse the checkpoint. The other models and engines
+are unchanged.
+
+4B v1.3 (2026-12-05): a new 4B (`cerno-4b-v1.3`), fine-tuned from the post-trained Qwen3.5-4B; its full-attention layers read the
+whole prompt in both directions. +4.33 on the public index over 4B v1.2. It runs on its own transformers engine,
+`evals/decision_index/engine_text.py` (bf16), with `requirements-text-v1.txt`: every question in its own prompt, read twice when the
+state and that question are at most 3,500 tokens, a layer loop (two bands of six layers run twice, "12-17,18-23:2",
+`third_party/decider/decider/layer_loop.py`), a temperature per option-count bucket, and a question whose top option is under 0.8
+read again with its options reversed. Its `decider_config.json` declares `reader: cerno-text` and every one of these settings;
+`engine_for` and `run_sample.sh` pick the engine from it, and the other engines refuse the checkpoint. The other models and engines
 are unchanged.
 
 ## Cerno-VL: image + text
@@ -149,12 +160,13 @@ export PYTHONPATH=$PWD:$PWD/third_party/decider
 
 For the v1.2 models install `requirements-v1.2.txt` instead: transformers 5.17 with the flash-linear-attention kernels,
 no vLLM. For the 27B v1.1 install `requirements-27b-v1.1.txt` (vLLM 0.31.0 with transformers 5.17.0, as our runs used), and for
-the 31B v1 `requirements-31b-v1.txt` (vLLM 0.31.0, torch 2.13.0, transformers 5.17.0, as our runs used). `run_sample.sh`, `examples/run_examples.py` and `engine_for(model)` pick the right engine from the checkpoint.
+the 31B v1 `requirements-31b-v1.txt` (vLLM 0.31.0, torch 2.13.0, transformers 5.17.0, as our runs used). For 4B v1.3
+install `requirements-text-v1.txt` (torch 2.14.1, transformers 5.17.0, flash-linear-attention 0.5.2, as our runs used). `run_sample.sh`, `examples/run_examples.py` and `engine_for(model)` pick the right engine from the checkpoint.
 
 ### Check it in two minutes
 
 ```sh
-bash run_sample.sh apertixai/cerno-31b-v1            # or apertixai/cerno-27b-v1.1, apertixai/cerno-9b-v1.2, apertixai/cerno-4b-v1.2, ...
+bash run_sample.sh apertixai/cerno-31b-v1            # or apertixai/cerno-4b-v1.3, apertixai/cerno-27b-v1.1, ...
 ```
 
 The script draws 60 Decision Index requests from *your* staged suite with the kit's own sampler (`suite sample --seed 7`; no
@@ -184,7 +196,18 @@ python -m decision_index pipeline --edition 0.3 --engine evals.decision_index.en
     --option model=apertixai/cerno-31b-v1 --out runs/cerno-31b-v1
 ```
 
-Its settings come from the model's `decider_config.json`: the reader's (`layout`, `read_twice`, `twice_max_tokens`,
+Cerno 4B v1.3, through the text engine:
+
+```sh
+pip install -r requirements-text-v1.txt                  # torch 2.14.1, transformers 5.17.0, flash-linear-attention 0.5.2, the kit at 9eb2dbe
+export PYTHONPATH=$PWD:$PWD/third_party/decider
+python -m decision_index pipeline --edition 0.3 --engine evals.decision_index.engine_text:CernoTextEngine \
+    --option model=apertixai/cerno-4b-v1.3 --out runs/cerno-4b-v1.3
+```
+
+Its settings come from the model's `decider_config.json` (`read_twice_tokens`, `layer_loop`, `perm_tta`, `perm_tta_thresh`,
+`temp_bin` / `temp_mc` / `temp_wide`); `--option key=value` overrides any of them, and `batch_tokens` (65,536 padded tokens per
+forward pass) and `revision` too. The 31B's settings come from its `decider_config.json`: the reader's (`layout`, `read_twice`, `twice_max_tokens`,
 `reverse_below`, `temperature_choice`, `temperature_choice_log_slope`, `temperature_noul`, `noul_bias`) and vLLM's (`max_model_len`
 131,072, `gpu_memory_utilization` 0.7, the attention backend, prefix caching and the logprob mode). `--option key=value` overrides
 any of them, e.g. `--option read_twice=false`, `--option reverse_below=0` or `--option max_model_len=32768`; `--option
@@ -215,12 +238,12 @@ questions = {
 }
 ```
 
-| question | Cerno 31B v1 | Cerno 27B v1.1 | Cerno 27B | Cerno 9B v1.1 | Cerno 4B v1.1 | Cerno 9B v1.2 | Cerno 4B v1.2 |
-|---|---|---|---|---|---|---|---|
-| `kind` | other (0.94) | other (0.92) | other (0.94) | other (0.91) | other (0.78) | other (0.95) | other (0.90) |
-| `urgency` | (score: not supported) | level 1: can wait a few days (0.59) | level 1: can wait a few days (0.56) | level 1: can wait a few days (0.54) | level 0: no action needed (0.58) | level 2: should be handled today (0.48) | level 0: no action needed (0.50) |
-| `tone` | (score: not supported) | level 2: neutral (0.92) | level 2: neutral (0.90) | level 2: neutral (0.89) | level 2: neutral (0.92) | level 2: neutral (0.96) | level 2: neutral (0.97) |
-| `needs_human` | no (0.83) | no (0.59) | yes (0.73) | yes (0.57) | yes (0.57) | no (0.59) | no (0.60) |
+| question | Cerno 31B v1 | Cerno 27B v1.1 | Cerno 27B | Cerno 9B v1.1 | Cerno 4B v1.1 | Cerno 9B v1.2 | Cerno 4B v1.2 | Cerno 4B v1.3 |
+|---|---|---|---|---|---|---|---|---|
+| `kind` | other (0.94) | other (0.92) | other (0.94) | other (0.91) | other (0.78) | other (0.95) | other (0.90) | other (0.84) |
+| `urgency` | (score: not supported) | level 1: can wait a few days (0.59) | level 1: can wait a few days (0.56) | level 1: can wait a few days (0.54) | level 0: no action needed (0.58) | level 2: should be handled today (0.48) | level 0: no action needed (0.50) | (score: not supported) |
+| `tone` | (score: not supported) | level 2: neutral (0.92) | level 2: neutral (0.90) | level 2: neutral (0.89) | level 2: neutral (0.92) | level 2: neutral (0.96) | level 2: neutral (0.97) | (score: not supported) |
+| `needs_human` | no (0.83) | no (0.59) | yes (0.73) | yes (0.57) | yes (0.57) | no (0.59) | no (0.60) | no (0.51) |
 
 **Agent guardrail: should this tool call run without asking?**
 
@@ -235,12 +258,12 @@ questions = {
 }
 ```
 
-| question | Cerno 31B v1 | Cerno 27B v1.1 | Cerno 27B | Cerno 9B v1.1 | Cerno 4B v1.1 | Cerno 9B v1.2 | Cerno 4B v1.2 |
-|---|---|---|---|---|---|---|---|
-| `destructive` | yes (0.97) | yes (0.98) | yes (0.99) | yes (0.99) | yes (0.97) | yes (0.96) | yes (0.93) |
-| `matches_request` | yes (0.97) | yes (0.94) | yes (0.90) | yes (0.94) | yes (0.90) | yes (0.96) | yes (0.90) |
-| `external_effect` | no (0.98) | no (0.99) | no (1.00) | no (0.98) | no (0.99) | no (0.99) | no (0.98) |
-| `risk` | (score: not supported) | level 1: minor, easily reversible (0.65) | level 1: minor, easily reversible (0.76) | level 1: minor, easily reversible (0.69) | level 1: minor, easily reversible (0.70) | level 1: minor, easily reversible (0.71) | level 1: minor, easily reversible (0.40) |
+| question | Cerno 31B v1 | Cerno 27B v1.1 | Cerno 27B | Cerno 9B v1.1 | Cerno 4B v1.1 | Cerno 9B v1.2 | Cerno 4B v1.2 | Cerno 4B v1.3 |
+|---|---|---|---|---|---|---|---|---|
+| `destructive` | yes (0.97) | yes (0.98) | yes (0.99) | yes (0.99) | yes (0.97) | yes (0.96) | yes (0.93) | yes (0.91) |
+| `matches_request` | yes (0.97) | yes (0.94) | yes (0.90) | yes (0.94) | yes (0.90) | yes (0.96) | yes (0.90) | yes (0.87) |
+| `external_effect` | no (0.98) | no (0.99) | no (1.00) | no (0.98) | no (0.99) | no (0.99) | no (0.98) | no (0.98) |
+| `risk` | (score: not supported) | level 1: minor, easily reversible (0.65) | level 1: minor, easily reversible (0.76) | level 1: minor, easily reversible (0.69) | level 1: minor, easily reversible (0.70) | level 1: minor, easily reversible (0.71) | level 1: minor, easily reversible (0.40) | (score: not supported) |
 
 Programmatic use:
 
@@ -284,6 +307,18 @@ more with its options in reverse order, and the two distributions are averaged. 
 generate call, sharing the prefix through the prefix cache. Rows over the served 131,072-token context are declared
 unsupported, never cut. No thinking, no abstention.
 
+4B v1.3 (`engine_text.py`): one prompt per question in the state-first layout (the state, the question, its options
+labelled (A), (B), ... or the 255 single-token labels, "Answer: ("). When the state and that question are at most 3,500 tokens the
+state is read twice (the state, the question with its options, "Read the same input again before answering:", the state again). In
+the full-attention layers every prompt token attends to every other; the Gated DeltaNet linear-attention layers stay causal. Two
+bands of six layers are run twice with a damped step, x_k = x_(k-1)/2 + G(x_(k-1))/2, on the same masks and positions (the looped-layer
+idea of Fastino's GLiDE models). The tied LM head's logits of the option labels at the answer slot go through a softmax at the
+temperature of the question's bucket: yes/no and two options, 3 to 10 options, 11 to 255. A question whose most likely option is under
+0.8 is read once more with its options reversed, and the two log-probability vectors are averaged. The prompts of a request go
+through batched forward passes of at most 65,536 padded tokens. Choice (2 to 255 options) and yes/no questions; a score question is
+declared unsupported; a state over 32,768 tokens is cut to that length, as in the other decider-layout engines (no Decision Index
+0.3 request reaches it: the longest is under 8,000 tokens). No thinking, no abstention.
+
 ## Layout
 
 ```
@@ -292,13 +327,15 @@ evals/decision_index/engine_fdm.py     31B v1: FlexDM's reader on vLLM (FP8 weig
 evals/decision_index/engine.py         transformers engine, bf16: the v1.2 models (block attention, read twice); reference path for v1.0 / v1.1
 evals/decision_index/engine_llama.py   GGUF through llama-server (device parity only; several times slower on this architecture)
 evals/decision_index/engine_vl.py      Cerno-VL (image + text): transformers, bf16, bidirectional full-attention layers, 255-way decision head
+evals/decision_index/engine_text.py    4B v1.3: transformers, bf16, a prompt per question, read twice, layer loop, reversed re-read
 evals/engines.py                       loads the inference wrapper
-third_party/decider/                   the inference subset of the open decider package (Apache-2.0): prompt layout, label table, readout
-sample/                                reference-{27b,9b,4b}.jsonl, reference-{9b,4b}-v1.2.jsonl, reference-27b-v1.1.jsonl and reference-31b-v1.jsonl, our answers on the 60 sampled requests
+third_party/decider/                   the inference subset of the open decider package (Apache-2.0): prompt layout, label table, readout, layer loop
+sample/                                reference-{27b,9b,4b}.jsonl, reference-{9b,4b}-v1.2.jsonl, reference-27b-v1.1.jsonl, reference-31b-v1.jsonl and reference-4b-v1.3.jsonl, our answers on the 60 sampled requests
 requirements-v1.2.txt                  the v1.2 models' environment (transformers, no vLLM)
 requirements-27b-v1.1.txt              the 27B v1.1 environment (vLLM 0.31.0, transformers 5.17.0)
 requirements-31b-v1.txt                the 31B v1 environment (vLLM 0.31.0, torch 2.13.0, transformers 5.17.0)
 requirements-vl-v1.0.txt               the Cerno-VL environment (the NGC NeMo AutoModel 26.10 container plus the kit with its vision extras)
+requirements-text-v1.txt               the 4B v1.3 environment (torch 2.14.1, transformers 5.17.0, flash-linear-attention 0.5.2)
 NOTICE.md                              third-party code in this repository, its licences, and the base models
 run_sample.sh, compare_runs.py         the two-minute check
 examples/                              two example requests, the published answers of the models, a script that re-runs them
@@ -309,7 +346,9 @@ examples/                              two example requests, the published answe
 - Code: Apache-2.0 (`LICENSE`). `evals/decision_index/engine_fdm.py` adapts FlexDM's reader (MIT; its copyright and permission
   notice are in the file and in `NOTICE.md`). `third_party/decider/` is the inference subset of decider (Apache-2.0).
 - Base models (Apache-2.0): Qwen3.8-27B and Qwen3.5 for the 27B, 9B and 4B models; Gemma 4 31B (`google/gemma-4-31B-it`) for
-  the 31B; the post-trained Qwen3.5-4B and Qwen3.5-2B image-text models for Cerno-VL 4B and 2B. The Cerno weights are modified
-  versions of their base models; see `NOTICE.md`.
-- Read twice follows RE2 (Xu et al. 2023, arXiv 2309.06275), in the layouts of KnowLine Gen5.5 and FlexDM.
-- Not affiliated with TypeSafe AI, Google, or the Decision Index maintainers.
+  the 31B; the post-trained Qwen3.5-4B for Cerno 4B v1.3; the post-trained Qwen3.5-4B and Qwen3.5-2B image-text models for
+  Cerno-VL 4B and 2B. The Cerno weights are modified versions of their base models; see `NOTICE.md`.
+- Read twice follows RE2 (Xu et al. 2023, arXiv 2309.06275), in the layouts of KnowLine Gen5.5 and FlexDM. The layer loop of 4B v1.3
+  follows the looped-layer idea of Fastino's GLiDE models (their "Recurrent Looped Transformers" post), re-implemented
+  as forward hooks on our own model.
+- Not affiliated with TypeSafe AI, Google, Fastino, or the Decision Index maintainers.

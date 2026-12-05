@@ -1,0 +1,13 @@
+# Cerno 4B v1.3 (cerno-4b-v1.3): the text engine (evals.decision_index.engine_text:CernoTextEngine),
+# bf16, transformers with the flash-linear-attention kernels, no vLLM. Tested with exactly these versions (Python 3.12, torch 2.14.1
+# with CUDA 13.0, H200): the environment of our runs.
+torch==2.14.1                      # PyPI installs its CUDA 13.0 build
+transformers==5.17.0              # Qwen3.5 and create_causal_mask(block_sequence_ids=...)
+flash-linear-attention==0.5.2     # the Qwen3.5 linear-attention kernels transformers uses when installed (our runs used them)
+numpy==1.26.4
+safetensors==0.8.0
+tokenizers==0.23.2
+huggingface_hub==1.32.0
+accelerate==1.15.0
+pyyaml>=6
+decision-index @ git+https://github.com/apolinario/decision-index@9eb2dbe2a358004c8782c66e40a83ac07b953fec

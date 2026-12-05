@@ -157,7 +157,8 @@ def attention_of(model, revision=None):
 def reader_of(model, revision=None):
     """The reader a checkpoint declares in its decider_config.json (local dir or Hub id): "flexdm" for 31B v1 (FlexDM's layout
     and read policy, evals/decision_index/engine_fdm.py), "cerno-vl" for the image + text Cerno-VL models
-    (evals/decision_index/engine_vl.py), else None (the decider layout of the other models)."""
+    (evals/decision_index/engine_vl.py), "cerno-text" for 2B v1.0 and 4B v1.3 (one prompt per question, the layer loop and
+    option-order averaging, evals/decision_index/engine_text.py), else None (the decider layout of the other models)."""
     import json as _j, os as _o
     try:
         if _o.path.isdir(model):
@@ -170,13 +171,18 @@ def reader_of(model, revision=None):
         return None
 
 
-READER_ENGINES = {"flexdm": "evals.decision_index.engine_fdm:FlexDMEngine", "cerno-vl": "evals.decision_index.engine_vl:CernoVLEngine"}
+READER_ENGINES = {"flexdm": "evals.decision_index.engine_fdm:FlexDMEngine", "cerno-vl": "evals.decision_index.engine_vl:CernoVLEngine",
+                  "cerno-text": "evals.decision_index.engine_text:CernoTextEngine"}
 
 
 def engine_for(model):
     """The engine a checkpoint needs: the reader it declares (FlexDM's for 31B v1, the Cerno-VL engine for the image + text
-    models), else CernoEngine (transformers) for block attention, else the vLLM engine."""
+    models, the Cerno text engine for 2B v1.0 and 4B v1.3), else CernoEngine (transformers) for block attention, else the vLLM
+    engine."""
     reader = reader_of(model)
+    if reader == "cerno-text":
+        from evals.decision_index.engine_text import CernoTextEngine
+        return CernoTextEngine
     if reader == "cerno-vl":
         from evals.decision_index.engine_vl import CernoVLEngine
         return CernoVLEngine
@@ -190,8 +196,9 @@ def engine_for(model):
 
 
 def refuse_other_reader(model, engine_name, revision=None):
-    """31B v1 is read with FlexDM's layout (decider_config.json `reader: flexdm`) and the Cerno-VL models with their image + text
-    layout (`reader: cerno-vl`); this engine's decider layout would ask them other prompts: stop rather than answer them."""
+    """31B v1 is read with FlexDM's layout (decider_config.json `reader: flexdm`), the Cerno-VL models with their image + text
+    layout (`reader: cerno-vl`) and 2B v1.0 / 4B v1.3 one question per prompt with a layer loop (`reader: cerno-text`); this
+    engine's reader would ask them other prompts: stop rather than answer them."""
     reader = reader_of(model, revision)
     if reader not in (None, "decider"):
         raise ValueError(f"{model} declares the {reader!r} reader, which {engine_name} does not implement; run it with "
@@ -204,6 +211,9 @@ def refuse_block_attention(model, engine_name):
     if reader_of(model) == "cerno-vl":
         raise ValueError(f"{model} is a Cerno-VL (image + text) model, which {engine_name} does not run; run it with "
                          "--engine evals.decision_index.engine_vl:CernoVLEngine (transformers, bf16)")
+    if reader_of(model) == "cerno-text":
+        raise ValueError(f"{model} is read one question per prompt with a layer loop, which {engine_name} does not run; run it with "
+                         "--engine evals.decision_index.engine_text:CernoTextEngine (transformers, bf16)")
     attention = attention_of(model)
     if attention != "causal":
         raise ValueError(f"{model} uses {attention} attention, which {engine_name} cannot apply; run it with "
